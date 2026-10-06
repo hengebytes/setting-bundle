@@ -107,12 +107,7 @@ class SettingManageCommand extends Command
 
             return;
         }
-        $value = $io->ask('Value');
-        if (!$value) {
-            $io->error('Value is required');
-
-            return;
-        }
+        $value = (string)$io->ask('Value');
         $isSensitive = $io->confirm('Is sensitive', false);
         if ($isSensitive) {
             $value = $this->cryptoService->encrypt($value);
@@ -151,13 +146,10 @@ class SettingManageCommand extends Command
         }
         $setting->isSensitive = $io->confirm('Is sensitive', $setting->isSensitive);
 
-        $value = $io->ask('Value',
+        $value = (string)$io->ask('Value',
             $setting->isSensitive ? $this->cryptoService->decrypt($setting->value) : $setting->value
         );
-
-        if ($value) {
-            $setting->value = $setting->isSensitive ? $this->cryptoService->encrypt($value) : $value;
-        }
+        $setting->value = $setting->isSensitive ? $this->cryptoService->encrypt($value) : $value;
 
         $this->em->flush();
 
