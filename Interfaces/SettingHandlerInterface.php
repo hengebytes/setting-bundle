@@ -2,7 +2,9 @@
 
 namespace Hengebytes\SettingBundle\Interfaces;
 
-interface SettingHandlerInterface
+use Symfony\Contracts\Service\ResetInterface;
+
+interface SettingHandlerInterface extends ResetInterface
 {
     public function get(string $name, ?string $default = null): ?string;
 

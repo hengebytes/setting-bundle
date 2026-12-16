@@ -77,6 +77,16 @@ If you want to use admin UI you need to install assets:
     $ php bin/console assets:install
 ```
 
+Long-running workers
+--------------------------
+
+In RoadRunner, FrankenPHP's worker mode or a messenger consumer the handler keeps the values it read between requests.
+Every change of a setting made through Doctrine (the handler, the API, `hb:setting:manage`) gives the settings a new
+version (the `hb_setting/version` row). The first read of the next request (after `kernel.reset`) compares it, one
+query, and drops what is cached only if it changed. Under PHP-FPM, one request per process, there is no check.
+
+A change bypassing Doctrine (SQL, a migration) is seen with the next change made through it, or a restart.
+
 Step 5: API
 --------------------------
 

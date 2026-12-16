@@ -14,6 +14,8 @@ services:
         arguments:
             $entityClass: '%hengebytes.entity.setting.class%'
 
+    Hengebytes\SettingBundle\EventListener\SettingVersionListener: ~
+
     Hengebytes\SettingBundle\Controller\SettingController:
         tags: [ 'controller.service_arguments' ]
 

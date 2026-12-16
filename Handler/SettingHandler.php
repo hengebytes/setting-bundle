@@ -2,6 +2,7 @@
 
 namespace Hengebytes\SettingBundle\Handler;
 
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
 use Hengebytes\SettingBundle\Entity\Setting;
 use Hengebytes\SettingBundle\Interfaces\SettingHandlerInterface;
@@ -9,15 +10,25 @@ use Hengebytes\SettingBundle\Service\CryptoService;
 
 class SettingHandler implements SettingHandlerInterface
 {
+    public const string VERSION_SETTING = 'hb_setting/version';
+
     protected const string SETTING_NOT_DEFINED_INDICATOR = "\n!\t";
     /**  setting with this prefix will be first priority */
     protected ?string $overridePrefix = null;
 
     private array $runTimeStorage = [];
+    private bool $isVersionChecked = true;
 
     public function __construct(
-        protected EntityManagerInterface $em, protected string $entityClass, protected CryptoService $cryptoService
+        protected EntityManagerInterface $em,
+        protected string $entityClass,
+        protected CryptoService $cryptoService,
     ) {
+    }
+
+    public function reset(): void
+    {
+        $this->isVersionChecked = $this->runTimeStorage === [];
     }
 
     public function set(string $name, string $value, bool $isSensitive = false): void
@@ -125,9 +136,17 @@ class SettingHandler implements SettingHandlerInterface
         return $result;
     }
 
-
     private function getRunTime(string $name): ?string
     {
+        if (!$this->isVersionChecked) {
+            $this->isVersionChecked = true;
+            $version = $this->readVersion();
+            // None cached after a process's first request: what it cached is dropped too
+            if ($version !== ($this->runTimeStorage[self::VERSION_SETTING] ?? null)) {
+                $this->runTimeStorage = [self::VERSION_SETTING => $version];
+            }
+        }
+
         return $this->runTimeStorage[$name] ?? null;
     }
 
@@ -144,6 +163,8 @@ class SettingHandler implements SettingHandlerInterface
         /** @var Setting $setting */
         foreach ($settings as $setting) {
             $groupName = 0;
+            // A copy: the EntityManager's own would be read masked by get() and saved masked by any flush
+            $setting = clone $setting;
             $setting->value = $setting->isSensitive ? $this->maskSensitiveString($setting->value) : $setting->value;
             $nameArray = explode('/', $setting->name);
             if ($nameArray) {
@@ -187,5 +208,15 @@ class SettingHandler implements SettingHandlerInterface
         return substr($input, 0, 2)
             . str_repeat('*', 8)
             . substr($input, -2);
+    }
+
+    private function readVersion(): ?string
+    {
+        $version = $this->em
+            ->createQuery(sprintf('SELECT s.value FROM %s s WHERE s.name = :name', $this->entityClass))
+            ->setParameter('name', self::VERSION_SETTING)
+            ->getOneOrNullResult(AbstractQuery::HYDRATE_SINGLE_SCALAR);
+
+        return $version === null ? null : (string) $version;
     }
 }
